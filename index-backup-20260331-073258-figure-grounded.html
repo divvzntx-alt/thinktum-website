@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIZ Entry Reveal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100vw;
+      min-height: 100vh;
+      background: #0d0805;
+    }
+
+    body {
+      cursor: none;
+      overflow: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    body::-webkit-scrollbar {
+      display: none;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d0805;
+    }
+
+    #image-layer {
+      position: absolute;
+      inset: 0;
+      background-image: url("./beat1.png");
+      background-size: cover;
+      background-position: center;
+      transform: scale(1.02);
+      filter: brightness(0.78) saturate(0.92);
+    }
+
+    #particle-canvas,
+    #frost-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #particle-canvas {
+      z-index: 5;
+    }
+
+    #frost-canvas {
+      z-index: 2;
+    }
+
+    #entry-text,
+    #center-liz-text {
+      position: absolute;
+      bottom: 12vh;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      color: #f99fc9;
+      font-family: "Space Grotesk", sans-serif;
+      pointer-events: none;
+      z-index: 10;
+      text-shadow: 0 0 30px rgba(10, 5, 9, 0.45);
+    }
+
+    #entry-text .subtitle,
+    #center-liz-text .subtitle {
+      font-size: clamp(14px, 1.5vw, 18px);
+      font-weight: 400;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #7b516d;
+      margin-bottom: 8px;
+      font-family: "Satoshi", sans-serif;
+    }
+
+    #entry-text h1,
+    #center-liz-text h1 {
+      font-size: clamp(64px, 10vw, 140px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: #f99fc9;
+      margin-bottom: 24px;
+    }
+
+    #entry-text .instruction,
+    #center-liz-text .instruction {
+      font-size: clamp(11px, 1.2vw, 14px);
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: #7b516d;
+      opacity: 0.6;
+      font-family: "Satoshi", sans-serif;
+      transition: opacity 0.5s ease;
+    }
+
+    #scroll-to-enter {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 20px);
+      transform: translateX(-50%);
+      white-space: nowrap;
+      opacity: 0;
+      display: none;
+    }
+
+    #center-liz-text.is-entered,
+    #entry-text.is-entered {
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .story-text {
+      position: absolute;
+      pointer-events: none;
+      z-index: 14;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(28px);
+      text-shadow: 0 0 20px rgba(5, 2, 8, 0.35);
+      will-change: opacity, transform;
+    }
+
+    #text-top-left {
+      position: fixed;
+      top: 10vh;
+      left: 6vw;
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      font-size: clamp(36px, 5vw, 72px);
+      color: #f99fc9;
+    }
+
+    #text-bottom-right {
+      position: fixed;
+      bottom: 22vh;
+      right: 6vw;
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      font-size: clamp(28px, 3.5vw, 52px);
+      color: #7b516d;
+      text-align: right;
+      max-width: 420px;
+    }
+  </style>
+</head>
+<body>
+  <div id="scene">
+    <div id="image-layer"></div>
+    <canvas id="particle-canvas"></canvas>
+    <canvas id="frost-canvas"></canvas>
+    <div id="center-liz-text">
+      <p class="subtitle">The Story Of</p>
+      <h1>LIZ</h1>
+      <p class="instruction" id="scroll-to-enter">Scroll To Explore</p>
+    </div>
+    <p id="text-top-left" class="story-text">Once upon a time</p>
+    <p id="text-bottom-right" class="story-text">people were afraid of losing what they had.</p>
+  </div>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById("frost-canvas");
+      var ctx = canvas.getContext("2d");
+      var particleCanvas = document.getElementById("particle-canvas");
+      var particleCtx = particleCanvas.getContext("2d");
+      var image = new Image();
+      var imageLayer = document.getElementById("image-layer");
+      var centerLizText = document.getElementById("center-liz-text");
+      var scrollEnter = document.getElementById("scroll-to-enter");
+      var textTopLeft = document.getElementById("text-top-left");
+      var textBottomRight = document.getElementById("text-bottom-right");
+
+      var w = 0;
+      var h = 0;
+      var dpr = 1;
+      var mouseX = -999;
+      var mouseY = -999;
+      var smoothMouseX = -999;
+      var smoothMouseY = -999;
+      var prevSmoothMouseX = -999;
+      var prevSmoothMouseY = -999;
+      var mouseVelocityX = 0;
+      var mouseVelocityY = 0;
+      var hasPointer = false;
+      var frostTexture = null;
+      var patchTexture = null;
+      var revealTrail = [];
+      var frozenRevealTrail = [];
+      var WIPE_RADIUS = 132;
+      var REVEAL_RADIUS = 360;
+      var HOVER_REVEAL_RADIUS = 430;
+      var TRAIL_DECAY = 0.00145;
+      var MAX_TRAIL = 48;
+      var hasMovedMouse = false;
+      var entered = false;
+      var lastPointerX = null;
+      var lastPointerY = null;
+      var lastTouchY = null;
+      var phase3Started = false;
+      var scrollTransitionStarted = false;
+      var beat1Started = false;
+      var beat1Active = false;
+      var beat1FormationProgress = 0;
+      var beat1SpawnTimer = null;
+      var storyTextActivated = false;
+      var lockedRevealFactor = 1;
+      var canEnter = false;
+      var virtualScrollProgress = 0;
+      var targetVirtualScrollProgress = 0;
+      var particles = [];
+      var personTargets = [];
+      var particlePalette = [
+        [123, 81, 109],
+        [123, 81, 109],
+        [249, 159, 201],
+        [155, 106, 141]
+      ];
+      var PATH = {
+        A: { x: 0.38, y: 0.66 },
+        C: { x: 0.10, y: 0.32 },
+        E: { x: 0.54, y: 0.76 }
+      };
+
+      image.src = "./beat1.png";
+
+      function lerp(start, end, amount) {
+        return start + (end - start) * amount;
+      }
+
+      function easeInOut(t) {
+        return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        particleCanvas.width = Math.round(w * dpr);
+        particleCanvas.height = Math.round(h * dpr);
+        particleCanvas.style.width = w + "px";
+        particleCanvas.style.height = h + "px";
+        particleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        generateFrost();
+        personTargets = drawPersonShape(60, 110);
+      }
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function shuffleArray(list) {
+        var i;
+
+        for (i = list.length - 1; i > 0; i -= 1) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var temp = list[i];
+          list[i] = list[j];
+          list[j] = temp;
+        }
+
+        return list;
+      }
+
+      function rgbaFromArray(color, alpha) {
+        return "rgba(" + color[0] + ", " + color[1] + ", " + color[2] + ", " + alpha + ")";
+      }
+
+      function cubicBezier(p0, p1, p2, p3, t) {
+        var mt = 1 - t;
+        return {
+          x: mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x,
+          y: mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y
+        };
+      }
+
+      function getCurve1Point(t) {
+        return cubicBezier(
+          PATH.A,
+          { x: 0.38, y: 0.45 },
+          { x: 0.20, y: 0.38 },
+          PATH.C,
+          t
+        );
+      }
+
+      function getCurve2Point(t) {
+        return cubicBezier(
+          PATH.C,
+          { x: 0.15, y: 0.65 },
+          { x: 0.40, y: 0.80 },
+          PATH.E,
+          t
+        );
+      }
+
+      function getPathPosition(t) {
+        if (t <= 0.5) {
+          return getCurve1Point(t * 2);
+        }
+
+        return getCurve2Point((t - 0.5) * 2);
+      }
+
+      function drawPersonShape(targetWidth, targetHeight) {
+        var off = document.createElement("canvas");
+        var offCtx;
+        var imageData;
+        var points = [];
+        var i;
+        var centerX;
+        var centerY;
+        var scaleX;
+        var scaleY;
+
+        off.width = 120;
+        off.height = 200;
+        offCtx = off.getContext("2d");
+        offCtx.fillStyle = "#ffffff";
+        offCtx.strokeStyle = "#ffffff";
+        offCtx.lineCap = "round";
+        offCtx.lineJoin = "round";
+
+        offCtx.beginPath();
+        offCtx.arc(60, 28, 22, 0, Math.PI * 2);
+        offCtx.lineWidth = 10;
+        offCtx.stroke();
+
+        offCtx.beginPath();
+        offCtx.moveTo(60, 50);
+        offCtx.lineTo(60, 130);
+        offCtx.lineWidth = 10;
+        offCtx.stroke();
+
+        offCtx.beginPath();
+        offCtx.moveTo(60, 75);
+        offCtx.lineTo(20, 105);
+        offCtx.moveTo(60, 75);
+        offCtx.lineTo(100, 105);
+        offCtx.lineWidth = 8;
+        offCtx.stroke();
+
+        offCtx.beginPath();
+        offCtx.moveTo(60, 130);
+        offCtx.lineTo(35, 185);
+        offCtx.moveTo(60, 130);
+        offCtx.lineTo(85, 185);
+        offCtx.lineWidth = 8;
+        offCtx.stroke();
+
+        imageData = offCtx.getImageData(0, 0, off.width, off.height);
+
+        for (i = 0; i < imageData.data.length; i += 8) {
+          if (imageData.data[i] > 128) {
+            points.push({
+              x: (i / 4) % off.width,
+              y: Math.floor((i / 4) / off.width)
+            });
+          }
+        }
+
+        centerX = window.innerWidth * 0.54;
+        centerY = window.innerHeight * 0.77;
+        scaleX = targetWidth / off.width;
+        scaleY = targetHeight / off.height;
+
+        points = shuffleArray(points);
+
+        return points.map(function (point) {
+          return {
+            targetX: centerX + (point.x - off.width / 2) * scaleX,
+            targetY: centerY + (point.y - off.height / 2) * scaleY
+          };
+        });
+      }
+
+      function Particle() {
+        this.target = null;
+        this.color = particlePalette[Math.floor(Math.random() * particlePalette.length)];
+        this.radius = 1.2 + Math.random() * 1.4;
+        this.baseOpacity = 0.4 + Math.random() * 0.5;
+        this.opacity = 0;
+        this.x = PATH.A.x * window.innerWidth;
+        this.y = PATH.A.y * window.innerHeight;
+        this.vx = 0;
+        this.vy = 0;
+        this.pathProgress = 0;
+        this.pathOffsetX = (Math.random() - 0.5) * 0.025;
+        this.pathOffsetY = (Math.random() - 0.5) * 0.025;
+        this.speed = 0.0009 + Math.random() * 0.0007;
+        this.delay = Math.random() * 2200;
+        this.started = false;
+        this.startTime = null;
+        this.inFormation = false;
+      };
+
+      Particle.prototype.update = function (now, formationProgress, pointerX, pointerY) {
+        var pos;
+        var nextPos;
+        var tangentX;
+        var tangentY;
+        var tangentLength;
+        var perpX;
+        var perpY;
+        var dx;
+        var dy;
+        var dist;
+        var repelRadius = 160;
+        var force;
+        var targetProgress;
+
+        if (!this.started) {
+          if (!this.startTime) {
+            this.startTime = now;
+          }
+
+          if (now - this.startTime < this.delay) {
+            return;
+          }
+
+          this.started = true;
+        }
+
+        if (pointerX > -900 && pointerY > -900) {
+          dx = this.x - pointerX;
+          dy = this.y - pointerY;
+          dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < repelRadius && dist > 0.001) {
+            force = (1 - dist / repelRadius) * 4.5;
+            this.vx += (dx / dist) * force * 0.3;
+            this.vy += (dy / dist) * force * 0.3;
+          }
+        }
+
+        this.opacity = Math.min(this.baseOpacity, this.opacity + 0.008);
+
+        if (!this.inFormation) {
+          targetProgress = formationProgress;
+          this.pathProgress += (targetProgress - this.pathProgress) * this.speed * 60;
+          this.pathProgress = Math.min(targetProgress, this.pathProgress);
+
+          pos = getPathPosition(this.pathProgress);
+          nextPos = getPathPosition(Math.min(1, this.pathProgress + 0.01));
+          tangentX = nextPos.x - pos.x;
+          tangentY = nextPos.y - pos.y;
+          tangentLength = Math.sqrt(tangentX * tangentX + tangentY * tangentY) || 1;
+          perpX = -tangentY / tangentLength;
+          perpY = tangentX / tangentLength;
+
+          this.x = (pos.x + perpX * this.pathOffsetX) * window.innerWidth;
+          this.y = (pos.y + perpY * this.pathOffsetY) * window.innerHeight;
+
+          if (this.pathProgress >= 0.985 && this.target) {
+            this.inFormation = true;
+            this.vx = 0;
+            this.vy = 0;
+          }
+
+          return;
+        }
+
+        if (this.target) {
+          this.vx += (this.target.targetX - this.x) * 0.042;
+          this.vy += (this.target.targetY - this.y) * 0.042;
+        }
+
+        this.vx += (Math.random() - 0.5) * 0.02;
+        this.vy += (Math.random() - 0.5) * 0.02;
+        this.vx *= 0.92;
+        this.vy *= 0.92;
+        this.x += this.vx;
+        this.y += this.vy;
+      };
+
+      Particle.prototype.draw = function (drawCtx) {
+        drawCtx.beginPath();
+        drawCtx.arc(this.x, this.y, this.radius * 2.5, 0, Math.PI * 2);
+        drawCtx.fillStyle = rgbaFromArray(this.color, (this.opacity * 0.15).toFixed(3));
+        drawCtx.fill();
+
+        drawCtx.beginPath();
+        drawCtx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        drawCtx.fillStyle = rgbaFromArray(this.color, this.opacity.toFixed(3));
+        drawCtx.fill();
+      };
+
+      function beginBeat1() {
+        var i;
+        var particle;
+
+        if (beat1Active) {
+          return;
+        }
+
+        beat1Active = true;
+        beat1FormationProgress = 0;
+        particles = [];
+
+        if (beat1SpawnTimer) {
+          window.clearInterval(beat1SpawnTimer);
+          beat1SpawnTimer = null;
+        }
+
+        for (i = 0; i < 360; i += 1) {
+          particle = new Particle();
+          if (personTargets.length) {
+            particle.target = personTargets[i % personTargets.length];
+          }
+          particles.push(particle);
+        }
+      }
+
+      function drawParticles() {
+        var i;
+
+        particleCtx.clearRect(0, 0, w, h);
+
+        if (!beat1Active) {
+          return;
+        }
+
+        for (i = 0; i < particles.length; i += 1) {
+          particles[i].update(performance.now(), beat1FormationProgress, mouseX, mouseY);
+          particles[i].draw(particleCtx);
+        }
+      }
+
+      function createOffscreen() {
+        var offCanvas = document.createElement("canvas");
+        offCanvas.width = w;
+        offCanvas.height = h;
+        return {
+          canvas: offCanvas,
+          ctx: offCanvas.getContext("2d")
+        };
+      }
+
+      function generateFrost() {
+        var frost = createOffscreen();
+        var patches = createOffscreen();
+        var imageData;
+        var patchData;
+        var data;
+        var patchPixels;
+        var i;
+
+        frost.ctx.fillStyle = "#050208";
+        frost.ctx.fillRect(0, 0, w, h);
+        imageData = frost.ctx.getImageData(0, 0, w, h);
+        data = imageData.data;
+
+        for (i = 0; i < data.length; i += 4) {
+          var x = (i / 4) % w;
+          var y = Math.floor((i / 4) / w);
+          var noise =
+            Math.sin(x * 0.008 + 1.2) *
+            Math.cos(y * 0.006 + 0.8) *
+            Math.sin((x + y) * 0.004) * 20;
+          var grain = Math.sin(x * 0.035 + y * 0.021) * 6;
+          var base = 12 + noise + grain;
+
+          data[i] = Math.max(0, Math.min(255, base + 3));
+          data[i + 1] = Math.max(0, Math.min(255, base));
+          data[i + 2] = Math.max(0, Math.min(255, base + 6));
+          data[i + 3] = 214;
+        }
+
+        frost.ctx.putImageData(imageData, 0, 0);
+
+        patchData = patches.ctx.getImageData(0, 0, w, h);
+        patchPixels = patchData.data;
+
+        for (i = 0; i < patchPixels.length; i += 4) {
+          var px = (i / 4) % w;
+          var py = Math.floor((i / 4) / w);
+          var edgeDist = Math.min(px / w, (w - px) / w, py / h, (h - py) / h);
+          var edgeDark = 1 - Math.max(0, (edgeDist - 0.08) / 0.28);
+          var organic =
+            (Math.sin(px * 0.014) * Math.cos(py * 0.011) * 0.5 + 0.5) *
+            (Math.sin((px + py) * 0.006 + 1.3) * 0.5 + 0.5);
+          var alpha = Math.max(0, Math.min(1, edgeDark * 0.88 + organic * 0.2 - 0.12));
+          patchPixels[i] = 3;
+          patchPixels[i + 1] = 2;
+          patchPixels[i + 2] = 8;
+          patchPixels[i + 3] = Math.round(alpha * 190);
+        }
+
+        patches.ctx.putImageData(patchData, 0, 0);
+        frostTexture = frost.canvas;
+        patchTexture = patches.canvas;
+      }
+
+      function updateTrail() {
+        var i;
+
+        if (entered && lockedRevealFactor <= 0) {
+          return;
+        }
+
+        if (hasPointer) {
+          smoothMouseX = smoothMouseX < 0 ? mouseX : lerp(smoothMouseX, mouseX, 0.115);
+          smoothMouseY = smoothMouseY < 0 ? mouseY : lerp(smoothMouseY, mouseY, 0.115);
+          mouseVelocityX = prevSmoothMouseX < 0 ? 0 : smoothMouseX - prevSmoothMouseX;
+          mouseVelocityY = prevSmoothMouseY < 0 ? 0 : smoothMouseY - prevSmoothMouseY;
+          prevSmoothMouseX = smoothMouseX;
+          prevSmoothMouseY = smoothMouseY;
+          addRevealPoint(smoothMouseX, smoothMouseY, 0.2);
+        } else {
+          smoothMouseX = -999;
+          smoothMouseY = -999;
+          prevSmoothMouseX = -999;
+          prevSmoothMouseY = -999;
+          mouseVelocityX = 0;
+          mouseVelocityY = 0;
+        }
+
+        for (i = revealTrail.length - 1; i >= 0; i -= 1) {
+          revealTrail[i].life = Math.max(0, revealTrail[i].life - TRAIL_DECAY);
+          revealTrail[i].radius = lerp(revealTrail[i].radius, REVEAL_RADIUS * 0.94, 0.018);
+          if (revealTrail[i].life <= 0.01) {
+            revealTrail.splice(i, 1);
+          }
+        }
+      }
+
+      function addRevealPoint(x, y, life) {
+        revealTrail.push({
+          x: x,
+          y: y,
+          life: life === undefined ? 1 : life,
+          radius: REVEAL_RADIUS,
+          seed: Math.random() * Math.PI * 2
+        });
+
+        if (revealTrail.length > MAX_TRAIL) {
+          revealTrail.shift();
+        }
+      }
+
+      function drawImageCover() {
+        var coverScale;
+        var drawW;
+        var drawH;
+        var offsetX;
+        var offsetY;
+
+        if (!image.complete || !image.naturalWidth) {
+          return;
+        }
+
+        coverScale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+        drawW = image.naturalWidth * coverScale;
+        drawH = image.naturalHeight * coverScale;
+        offsetX = (w - drawW) * 0.5;
+        offsetY = (h - drawH) * 0.5;
+
+        ctx.drawImage(image, offsetX, offsetY, drawW, drawH);
+      }
+
+      function drawOrganicStamp(x, y, radius, alpha, seed) {
+        var layers = [
+          { ox: 0, oy: 0, rx: 1.05, ry: 0.82, a: 1.0 },
+          { ox: Math.cos(seed) * radius * 0.14, oy: Math.sin(seed) * radius * 0.1, rx: 0.78, ry: 0.62, a: 0.72 },
+          { ox: Math.cos(seed + 1.9) * radius * 0.18, oy: Math.sin(seed + 1.9) * radius * 0.14, rx: 0.58, ry: 0.9, a: 0.48 }
+        ];
+        var j;
+
+        for (j = 0; j < layers.length; j += 1) {
+          var layer = layers[j];
+          var gradient = ctx.createRadialGradient(
+            x + layer.ox,
+            y + layer.oy,
+            0,
+            x + layer.ox,
+            y + layer.oy,
+            radius * Math.max(layer.rx, layer.ry)
+          );
+
+          gradient.addColorStop(0, "rgba(0, 0, 0, " + (alpha * layer.a).toFixed(3) + ")");
+          gradient.addColorStop(0.28, "rgba(0, 0, 0, " + (alpha * layer.a * 0.72).toFixed(3) + ")");
+          gradient.addColorStop(0.68, "rgba(0, 0, 0, " + (alpha * layer.a * 0.18).toFixed(3) + ")");
+          gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.ellipse(
+            x + layer.ox,
+            y + layer.oy,
+            radius * layer.rx,
+            radius * layer.ry,
+            seed * 0.35 + j * 0.9,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+      }
+
+      function eraseReveal() {
+        var i;
+
+        if (!revealTrail.length && !frozenRevealTrail.length) {
+          return;
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-out";
+
+        for (i = 0; i < frozenRevealTrail.length; i += 1) {
+          drawOrganicStamp(
+            frozenRevealTrail[i].x,
+            frozenRevealTrail[i].y,
+            frozenRevealTrail[i].radius,
+            frozenRevealTrail[i].alpha,
+            frozenRevealTrail[i].seed
+          );
+        }
+
+        for (i = 0; i < revealTrail.length; i += 1) {
+          var point = revealTrail[i];
+          var alpha = Math.min(0.62, point.life * 0.7);
+          drawOrganicStamp(point.x, point.y, point.radius, alpha, point.seed);
+        }
+
+        ctx.restore();
+      }
+
+      function eraseMotionBeam() {
+        var speed;
+        var angle;
+        var beamLength;
+        var beamWidth;
+        var gradient;
+
+        if (!hasPointer || smoothMouseX < 0 || smoothMouseY < 0) {
+          return;
+        }
+
+        speed = Math.sqrt(mouseVelocityX * mouseVelocityX + mouseVelocityY * mouseVelocityY);
+        if (speed < 0.25) {
+          return;
+        }
+
+        angle = Math.atan2(mouseVelocityY, mouseVelocityX);
+        beamLength = Math.min(420, 120 + speed * 18);
+        beamWidth = 120 + Math.min(140, speed * 6);
+
+        ctx.save();
+        ctx.translate(smoothMouseX, smoothMouseY);
+        ctx.rotate(angle);
+        ctx.globalCompositeOperation = "destination-out";
+
+        gradient = ctx.createRadialGradient(0, 0, 0, beamLength * 0.1, 0, beamLength);
+        gradient.addColorStop(0, "rgba(0, 0, 0, 0.24)");
+        gradient.addColorStop(0.25, "rgba(0, 0, 0, 0.12)");
+        gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.moveTo(-36, -beamWidth * 0.32);
+        ctx.quadraticCurveTo(beamLength * 0.15, -beamWidth * 0.45, beamLength, -beamWidth * 0.18);
+        ctx.quadraticCurveTo(beamLength * 1.08, 0, beamLength, beamWidth * 0.18);
+        ctx.quadraticCurveTo(beamLength * 0.15, beamWidth * 0.45, -36, beamWidth * 0.32);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawPersistentDarkness() {
+        var vignette = ctx.createRadialGradient(
+          w * 0.5,
+          h * 0.48,
+          Math.min(w, h) * 0.08,
+          w * 0.5,
+          h * 0.5,
+          Math.max(w, h) * 0.72
+        );
+
+        ctx.save();
+        ctx.globalAlpha = lockedRevealFactor;
+        ctx.fillStyle = "rgba(5, 2, 8, 0.18)";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.drawImage(patchTexture, 0, 0);
+
+        vignette.addColorStop(0, "rgba(5, 2, 8, 0)");
+        vignette.addColorStop(0.55, "rgba(5, 2, 8, 0.12)");
+        vignette.addColorStop(1, "rgba(5, 2, 8, 0.78)");
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      function drawHoverGlow() {
+        var outerGlow;
+        var innerGlow;
+
+        if (!hasPointer || smoothMouseX < 0 || smoothMouseY < 0) {
+          return;
+        }
+
+        drawOrganicStamp(smoothMouseX, smoothMouseY, HOVER_REVEAL_RADIUS * 0.92, 0.08, 0.8);
+        drawOrganicStamp(
+          smoothMouseX + Math.cos(1.4) * HOVER_REVEAL_RADIUS * 0.08,
+          smoothMouseY + Math.sin(1.4) * HOVER_REVEAL_RADIUS * 0.06,
+          HOVER_REVEAL_RADIUS * 0.58,
+          0.05,
+          2.1
+        );
+
+        outerGlow = ctx.createRadialGradient(
+          smoothMouseX,
+          smoothMouseY,
+          0,
+          smoothMouseX,
+          smoothMouseY,
+          HOVER_REVEAL_RADIUS * 0.58
+        );
+        outerGlow.addColorStop(0, "rgba(255, 220, 170, 0.06)");
+        outerGlow.addColorStop(0.45, "rgba(255, 210, 150, 0.025)");
+        outerGlow.addColorStop(1, "rgba(255, 200, 120, 0)");
+        ctx.fillStyle = outerGlow;
+        ctx.beginPath();
+        ctx.ellipse(
+          smoothMouseX,
+          smoothMouseY,
+          HOVER_REVEAL_RADIUS * 0.54,
+          HOVER_REVEAL_RADIUS * 0.4,
+          0.35,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        innerGlow = ctx.createRadialGradient(
+          smoothMouseX,
+          smoothMouseY,
+          0,
+          smoothMouseX,
+          smoothMouseY,
+          HOVER_REVEAL_RADIUS * 0.34
+        );
+        innerGlow.addColorStop(0, "rgba(255, 232, 190, 0.09)");
+        innerGlow.addColorStop(0.55, "rgba(255, 232, 190, 0.03)");
+        innerGlow.addColorStop(1, "rgba(255, 232, 190, 0)");
+        ctx.fillStyle = innerGlow;
+        ctx.beginPath();
+        ctx.ellipse(
+          smoothMouseX,
+          smoothMouseY,
+          HOVER_REVEAL_RADIUS * 0.32,
+          HOVER_REVEAL_RADIUS * 0.24,
+          -0.48,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      function drawCursor() {
+        if (!hasPointer || entered) {
+          return;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, WIPE_RADIUS, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(249, 159, 201, 0.14)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 184, 28, 0.84)";
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFrost() {
+        if (!frostTexture || !patchTexture) {
+          return;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+
+        if (image.complete && image.naturalWidth) {
+          ctx.save();
+          ctx.filter = "blur(18px) brightness(0.24) saturate(0.7)";
+          drawImageCover();
+          ctx.restore();
+        }
+
+        ctx.drawImage(frostTexture, 0, 0);
+        eraseReveal();
+        eraseMotionBeam();
+        drawPersistentDarkness();
+
+        if (scrollTransitionStarted) {
+          ctx.save();
+          ctx.globalCompositeOperation = "destination-out";
+          ctx.fillStyle = "rgba(0, 0, 0, " + (1 - lockedRevealFactor).toFixed(3) + ")";
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+
+        drawHoverGlow();
+        drawCursor();
+      }
+
+      function fadeOutElement(id, duration) {
+        var el = document.getElementById(id);
+        var start = performance.now();
+
+        if (!el) {
+          return;
+        }
+
+        function fade(now) {
+          var t = Math.min(1, (now - start) / duration);
+          el.style.opacity = String(1 - t);
+          if (t < 1) {
+            window.requestAnimationFrame(fade);
+          } else {
+            el.style.display = "none";
+          }
+        }
+
+        window.requestAnimationFrame(fade);
+      }
+
+      function fadeInElement(id, duration) {
+        var el = document.getElementById(id);
+        var start = performance.now();
+
+        if (!el) {
+          return;
+        }
+
+        el.style.display = "block";
+
+        function fade(now) {
+          var t = Math.min(1, (now - start) / duration);
+          el.style.opacity = String(t);
+          if (t < 1) {
+            window.requestAnimationFrame(fade);
+          }
+        }
+
+        window.requestAnimationFrame(fade);
+      }
+
+      function lockCurrentReveal() {
+        frozenRevealTrail = revealTrail.map(function (point) {
+          return {
+            x: point.x,
+            y: point.y,
+            radius: point.radius,
+            alpha: Math.min(0.9, point.life * 0.95),
+            seed: point.seed
+          };
+        });
+
+        if (hasPointer && smoothMouseX >= 0 && smoothMouseY >= 0) {
+          frozenRevealTrail.push({
+            x: smoothMouseX,
+            y: smoothMouseY,
+            radius: REVEAL_RADIUS * 1.15,
+            alpha: 1,
+            seed: Math.PI * 0.35
+          });
+        }
+      }
+
+      function updateScrollTransition(progress) {
+        var transitionProgress = clamp(progress, 0, 1);
+        var eased = easeInOut(transitionProgress);
+        var textEasedIn = easeInOut(clamp((transitionProgress - 0.16) / 0.22, 0, 1));
+        var textLateIn = easeInOut(clamp((transitionProgress - 0.3) / 0.24, 0, 1));
+        var textFadeOut = clamp((transitionProgress - 0.72) / 0.22, 0, 1);
+
+        if (progress <= 0.02) {
+          entered = false;
+          frozenRevealTrail = [];
+        } else {
+          entered = true;
+        }
+
+        lockedRevealFactor = 1 - eased;
+
+        textTopLeft.style.opacity = String(Math.max(0, textEasedIn * (1 - textFadeOut)));
+        textTopLeft.style.transform =
+          "translateY(" + (28 - textEasedIn * 28 - textFadeOut * 22) + "px)";
+
+        textBottomRight.style.opacity = String(Math.max(0, textLateIn * (1 - textFadeOut)));
+        textBottomRight.style.transform =
+          "translateY(" + (28 - textLateIn * 28 - textFadeOut * 24) + "px)";
+
+        centerLizText.style.opacity = String(Math.max(0, 1 - eased * 2));
+        scrollEnter.style.opacity = String(Math.max(0, 1 - transitionProgress * 3));
+
+        if (progress >= 1) {
+          beat1FormationProgress = clamp((progress - 1) / 0.6, 0, 1);
+          centerLizText.style.opacity = "0";
+          scrollEnter.style.opacity = "0";
+        } else {
+          beat1FormationProgress = 0;
+        }
+
+        if (progress >= 1 && !beat1Started) {
+          beat1Started = true;
+          beginBeat1();
+        }
+      }
+
+      function beginScrollTransition() {
+        entered = true;
+        lockCurrentReveal();
+        revealTrail = [];
+      }
+
+      function activateStoryText() {
+        if (storyTextActivated) {
+          return;
+        }
+
+        storyTextActivated = true;
+        textTopLeft.style.visibility = "visible";
+        textBottomRight.style.visibility = "visible";
+      }
+
+      function beginTextReveal() {
+        if (phase3Started) {
+          return;
+        }
+
+        phase3Started = true;
+        fadeInElement("scroll-to-enter", 1800);
+        canEnter = true;
+      }
+
+      function animate(now) {
+        updateTrail();
+        if (scrollTransitionStarted) {
+          virtualScrollProgress = lerp(virtualScrollProgress, targetVirtualScrollProgress, 0.12);
+          updateScrollTransition(virtualScrollProgress);
+        }
+        drawFrost();
+        drawParticles();
+        window.requestAnimationFrame(animate);
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        hasPointer = true;
+        mouseX = clientX;
+        mouseY = clientY;
+
+        lastPointerX = clientX;
+        lastPointerY = clientY;
+
+        if (!entered && !hasMovedMouse) {
+          hasMovedMouse = true;
+        }
+
+        if (!entered) {
+          addRevealPoint(clientX, clientY, 0.34);
+        }
+      }
+
+      document.addEventListener("mousemove", function (event) {
+        handlePointerMove(event.clientX, event.clientY);
+      });
+
+      document.addEventListener("mouseleave", function () {
+        hasPointer = false;
+        mouseX = -999;
+        mouseY = -999;
+        smoothMouseX = -999;
+        smoothMouseY = -999;
+      });
+
+      function startVirtualScroll(delta) {
+        if (!canEnter) {
+          return;
+        }
+
+        if (!scrollTransitionStarted) {
+          scrollTransitionStarted = true;
+          beginScrollTransition();
+          activateStoryText();
+        }
+
+        targetVirtualScrollProgress = Math.min(1.8, Math.max(0, targetVirtualScrollProgress + delta));
+      }
+
+      window.addEventListener("wheel", function (event) {
+        if (!canEnter) {
+          return;
+        }
+        event.preventDefault();
+        startVirtualScroll(event.deltaY / (window.innerHeight * 3.25));
+      }, { passive: false });
+
+      document.addEventListener("touchstart", function (event) {
+        if (!event.touches.length) {
+          return;
+        }
+        lastTouchY = event.touches[0].clientY;
+        handlePointerMove(event.touches[0].clientX, event.touches[0].clientY);
+      }, { passive: true });
+
+      document.addEventListener("touchmove", function (event) {
+        if (!event.touches.length) {
+          return;
+        }
+        if (canEnter) {
+          event.preventDefault();
+        }
+        handlePointerMove(event.touches[0].clientX, event.touches[0].clientY);
+        if (canEnter && lastTouchY !== null) {
+          startVirtualScroll((lastTouchY - event.touches[0].clientY) / (window.innerHeight * 3.6));
+        }
+        lastTouchY = event.touches[0].clientY;
+      }, { passive: false });
+
+      document.addEventListener("touchend", function () {
+        lastTouchY = null;
+      });
+
+      window.addEventListener("resize", function () {
+        resize();
+      });
+
+      image.addEventListener("load", function () {
+        imageLayer.style.backgroundImage = "url('./beat1.png')";
+        resize();
+      });
+
+      resize();
+      window.setTimeout(beginTextReveal, 7800);
+      animate();
+    })();
+  </script>
+</body>
+</html>
